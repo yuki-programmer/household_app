@@ -1,7 +1,91 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../models/transaction.dart' as models;
+import '../services/database_helper.dart';
 
-class InputScreen extends StatelessWidget {
+class InputScreen extends StatefulWidget {
   const InputScreen({super.key});
+
+  @override
+  State<InputScreen> createState() => _InputScreenState();
+}
+
+class _InputScreenState extends State<InputScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _amountController = TextEditingController();
+  final _memoController = TextEditingController();
+  String _selectedCategory = '食費';
+  DateTime _selectedDate = DateTime.now();
+
+  final Map<String, IconData> _categoryIcons = {
+    '食費': Icons.restaurant,
+    '交通費': Icons.train,
+    '娯楽': Icons.movie,
+    '日用品': Icons.shopping_bag,
+    'その他': Icons.more_horiz,
+  };
+
+  Future<void> _selectDate(BuildContext context) async {
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime.now().subtract(const Duration(days: 365)),
+      lastDate: DateTime.now(),
+    );
+    if (picked != null && picked != _selectedDate) {
+      setState(() {
+        _selectedDate = picked;
+      });
+    }
+  }
+
+  Future<void> _saveTransaction() async {
+    if (_formKey.currentState!.validate()) {
+      try {
+        final transaction = models.Transaction(
+          amount: int.parse(_amountController.text),
+          category: _selectedCategory,
+          date: _selectedDate,
+          memo: _memoController.text.isNotEmpty ? _memoController.text : null,
+        );
+
+        await DatabaseHelper.instance.insertTransaction(transaction);
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('保存しました'),
+              backgroundColor: Colors.green,
+            ),
+          );
+
+          // フォームクリア
+          _amountController.clear();
+          _memoController.clear();
+          setState(() {
+            _selectedCategory = '食費';
+            _selectedDate = DateTime.now();
+          });
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('保存に失敗しました: $e'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _amountController.dispose();
+    _memoController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -9,10 +93,106 @@ class InputScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('支出の入力'),
       ),
-      body: const Center(
-        child: Text(
-          '入力画面(開発中)',
-          style: TextStyle(fontSize: 24),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16.0),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              // 金額入力
+              TextFormField(
+                controller: _amountController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: '金額',
+                  prefixText: '¥',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return '金額を入力してください';
+                  }
+                  final amount = int.tryParse(value);
+                  if (amount == null) {
+                    return '正しい金額を入力してください';
+                  }
+                  if (amount <= 0) {
+                    return '1円以上を入力してください';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+
+              // カテゴリ選択
+              DropdownButtonFormField<String>(
+                value: _selectedCategory,
+                decoration: const InputDecoration(
+                  labelText: 'カテゴリ',
+                  border: OutlineInputBorder(),
+                ),
+                items: models.Transaction.categories.map((String category) {
+                  return DropdownMenuItem<String>(
+                    value: category,
+                    child: Row(
+                      children: [
+                        Icon(_categoryIcons[category]),
+                        const SizedBox(width: 8),
+                        Text(category),
+                      ],
+                    ),
+                  );
+                }).toList(),
+                onChanged: (String? newValue) {
+                  if (newValue != null) {
+                    setState(() {
+                      _selectedCategory = newValue;
+                    });
+                  }
+                },
+              ),
+              const SizedBox(height: 16),
+
+              // 日付選択
+              TextFormField(
+                readOnly: true,
+                decoration: const InputDecoration(
+                  labelText: '日付',
+                  border: OutlineInputBorder(),
+                  suffixIcon: Icon(Icons.calendar_today),
+                ),
+                controller: TextEditingController(
+                  text: DateFormat('yyyy年MM月dd日').format(_selectedDate),
+                ),
+                onTap: () => _selectDate(context),
+              ),
+              const SizedBox(height: 16),
+
+              // メモ入力
+              TextField(
+                controller: _memoController,
+                maxLines: 1,
+                decoration: const InputDecoration(
+                  labelText: 'メモ (任意)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 32),
+
+              // 保存ボタン
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _saveTransaction,
+                  icon: const Icon(Icons.save),
+                  label: const Text('保存'),
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
