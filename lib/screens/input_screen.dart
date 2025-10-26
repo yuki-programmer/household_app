@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../models/transaction.dart' as models;
 import '../services/database_helper.dart';
 
@@ -25,6 +24,10 @@ class _InputScreenState extends State<InputScreen> {
     'その他': Icons.more_horiz,
   };
 
+  String _formattedDate() {
+    return '${_selectedDate.year}年${_selectedDate.month}月${_selectedDate.day}日';
+  }
+
   Future<void> _selectDate(BuildContext context) async {
     final DateTime? picked = await showDatePicker(
       context: context,
@@ -40,43 +43,47 @@ class _InputScreenState extends State<InputScreen> {
   }
 
   Future<void> _saveTransaction() async {
-    if (_formKey.currentState!.validate()) {
-      try {
-        final transaction = models.Transaction(
-          amount: int.parse(_amountController.text),
-          category: _selectedCategory,
-          date: _selectedDate,
-          memo: _memoController.text.isNotEmpty ? _memoController.text : null,
-        );
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
 
-        await DatabaseHelper.instance.insertTransaction(transaction);
+    try {
+      final transaction = models.Transaction(
+        amount: int.parse(_amountController.text),
+        category: _selectedCategory,
+        date: _selectedDate,
+        memo: _memoController.text.isEmpty ? null : _memoController.text,
+      );
 
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('保存しました'),
-              backgroundColor: Colors.green,
-            ),
-          );
+      await DatabaseHelper.instance.insertTransaction(transaction);
 
-          // フォームクリア
-          _amountController.clear();
-          _memoController.clear();
-          setState(() {
-            _selectedCategory = '食費';
-            _selectedDate = DateTime.now();
-          });
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('保存に失敗しました: $e'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-      }
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('保存しました'),
+          duration: Duration(seconds: 2),
+          backgroundColor: Colors.green,
+        ),
+      );
+
+      // フォームクリア
+      _amountController.clear();
+      _memoController.clear();
+      setState(() {
+        _selectedCategory = models.Transaction.categories[0];
+        _selectedDate = DateTime.now();
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('保存に失敗しました: $e'),
+          duration: const Duration(seconds: 3),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
@@ -97,6 +104,7 @@ class _InputScreenState extends State<InputScreen> {
         padding: const EdgeInsets.all(16.0),
         child: Form(
           key: _formKey,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           child: Column(
             children: [
               // 金額入力
@@ -136,7 +144,7 @@ class _InputScreenState extends State<InputScreen> {
                     value: category,
                     child: Row(
                       children: [
-                        Icon(_categoryIcons[category]),
+                        Icon(_categoryIcons[category], size: 20),
                         const SizedBox(width: 8),
                         Text(category),
                       ],
@@ -156,13 +164,11 @@ class _InputScreenState extends State<InputScreen> {
               // 日付選択
               TextFormField(
                 readOnly: true,
+                initialValue: _formattedDate(),
                 decoration: const InputDecoration(
                   labelText: '日付',
                   border: OutlineInputBorder(),
                   suffixIcon: Icon(Icons.calendar_today),
-                ),
-                controller: TextEditingController(
-                  text: DateFormat('yyyy年MM月dd日').format(_selectedDate),
                 ),
                 onTap: () => _selectDate(context),
               ),
@@ -180,14 +186,14 @@ class _InputScreenState extends State<InputScreen> {
               const SizedBox(height: 32),
 
               // 保存ボタン
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: _saveTransaction,
-                  icon: const Icon(Icons.save),
-                  label: const Text('保存'),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
+              ElevatedButton.icon(
+                onPressed: _saveTransaction,
+                icon: const Icon(Icons.save),
+                label: const Text('保存', style: TextStyle(fontSize: 18)),
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 50),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
                   ),
                 ),
               ),

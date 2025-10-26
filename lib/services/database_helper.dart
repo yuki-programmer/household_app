@@ -1,11 +1,13 @@
+import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:path/path.dart';
 import '../models/transaction.dart' as models;
 
 class DatabaseHelper {
   static DatabaseHelper? _instance;
   static Database? _database;
+  static bool _isInitialized = false;
 
   DatabaseHelper._();
 
@@ -21,8 +23,17 @@ class DatabaseHelper {
 
   Future<Database> _initDatabase() async {
     try {
+      // 一度だけ初期化を実行
+      if (!_isInitialized && (Platform.isLinux || Platform.isWindows || Platform.isMacOS)) {
+        sqfliteFfiInit();
+        databaseFactory = databaseFactoryFfi;
+        _isInitialized = true;
+      }
+
       final dbPath = await getDatabasesPath();
-      final path = join(dbPath, 'household.db');
+      final path = join(dbPath, 'household_app.db');
+      
+      debugPrint('Database path: $path');
       
       return await openDatabase(
         path,
@@ -37,6 +48,10 @@ class DatabaseHelper {
               memo TEXT
             )
           ''');
+          debugPrint('Database table created successfully');
+        },
+        onOpen: (db) {
+          debugPrint('Database opened successfully');
         },
       );
     } catch (e) {
@@ -48,7 +63,9 @@ class DatabaseHelper {
   Future<int> insertTransaction(models.Transaction transaction) async {
     try {
       final db = await database;
-      return await db.insert('transactions', transaction.toMap());
+      final result = await db.insert('transactions', transaction.toMap());
+      debugPrint('Transaction inserted with ID: $result');
+      return result;
     } catch (e) {
       debugPrint('Error inserting transaction: $e');
       return 0;
@@ -62,6 +79,8 @@ class DatabaseHelper {
         'transactions',
         orderBy: 'date DESC',
       );
+      
+      debugPrint('Retrieved ${maps.length} transactions');
       
       return List.generate(maps.length, (i) {
         return models.Transaction.fromMap(maps[i]);
