@@ -12,17 +12,7 @@ class InputScreen extends StatefulWidget {
 class _InputScreenState extends State<InputScreen> {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
-  final _memoController = TextEditingController();
-  String _selectedCategory = '食費';
   DateTime _selectedDate = DateTime.now();
-
-  final Map<String, IconData> _categoryIcons = {
-    '食費': Icons.restaurant,
-    '交通費': Icons.train,
-    '娯楽': Icons.movie,
-    '日用品': Icons.shopping_bag,
-    'その他': Icons.more_horiz,
-  };
 
   String _formattedDate() {
     return '${_selectedDate.year}年${_selectedDate.month}月${_selectedDate.day}日';
@@ -50,9 +40,7 @@ class _InputScreenState extends State<InputScreen> {
     try {
       final transaction = models.Transaction(
         amount: int.parse(_amountController.text),
-        category: _selectedCategory,
         date: _selectedDate,
-        memo: _memoController.text.isEmpty ? null : _memoController.text,
       );
 
       await DatabaseHelper.instance.insertTransaction(transaction);
@@ -69,9 +57,7 @@ class _InputScreenState extends State<InputScreen> {
 
       // フォームクリア
       _amountController.clear();
-      _memoController.clear();
       setState(() {
-        _selectedCategory = models.Transaction.categories[0];
         _selectedDate = DateTime.now();
       });
     } catch (e) {
@@ -90,7 +76,6 @@ class _InputScreenState extends State<InputScreen> {
   @override
   void dispose() {
     _amountController.dispose();
-    _memoController.dispose();
     super.dispose();
   }
 
@@ -132,35 +117,6 @@ class _InputScreenState extends State<InputScreen> {
               ),
               const SizedBox(height: 16),
 
-              // カテゴリ選択
-              DropdownButtonFormField<String>(
-                value: _selectedCategory,
-                decoration: const InputDecoration(
-                  labelText: 'カテゴリ',
-                  border: OutlineInputBorder(),
-                ),
-                items: models.Transaction.categories.map((String category) {
-                  return DropdownMenuItem<String>(
-                    value: category,
-                    child: Row(
-                      children: [
-                        Icon(_categoryIcons[category], size: 20),
-                        const SizedBox(width: 8),
-                        Text(category),
-                      ],
-                    ),
-                  );
-                }).toList(),
-                onChanged: (String? newValue) {
-                  if (newValue != null) {
-                    setState(() {
-                      _selectedCategory = newValue;
-                    });
-                  }
-                },
-              ),
-              const SizedBox(height: 16),
-
               // 日付選択
               TextFormField(
                 readOnly: true,
@@ -171,17 +127,6 @@ class _InputScreenState extends State<InputScreen> {
                   suffixIcon: Icon(Icons.calendar_today),
                 ),
                 onTap: () => _selectDate(context),
-              ),
-              const SizedBox(height: 16),
-
-              // メモ入力
-              TextField(
-                controller: _memoController,
-                maxLines: 1,
-                decoration: const InputDecoration(
-                  labelText: 'メモ (任意)',
-                  border: OutlineInputBorder(),
-                ),
               ),
               const SizedBox(height: 32),
 

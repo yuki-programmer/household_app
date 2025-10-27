@@ -37,18 +37,22 @@ class DatabaseHelper {
       
       return await openDatabase(
         path,
-        version: 1,
+        version: 2,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE transactions (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
               amount INTEGER NOT NULL,
-              category TEXT NOT NULL,
-              date TEXT NOT NULL,
-              memo TEXT
+              date TEXT NOT NULL
             )
           ''');
           debugPrint('Database table created successfully');
+        },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            await db.execute('ALTER TABLE transactions DROP COLUMN category');
+            await db.execute('ALTER TABLE transactions DROP COLUMN memo');
+          }
         },
         onOpen: (db) {
           debugPrint('Database opened successfully');
